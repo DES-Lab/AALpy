@@ -1,8 +1,9 @@
 # L*-based active learning algorithm for observable non-deterministic finite state machines (ONFSMs).
 import time
+from collections.abc import Callable
 
 from aalpy.automata import Onfsm, StochasticMealyMachine
-from aalpy.base import SUL, Oracle
+from aalpy.base import Automaton, SUL, Oracle
 from aalpy.learning_algs.non_deterministic.NonDeterministicSULWrapper import NonDeterministicSULWrapper
 from aalpy.learning_algs.non_deterministic.OnfsmObservationTable import NonDetObservationTable
 from aalpy.utils.HelperFunctions import print_learning_info, print_observation_table, \
@@ -16,7 +17,8 @@ available_oracles, available_oracles_error_msg = get_available_oracles_and_err_m
 def run_non_det_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, n_sampling: int = 5,
                        samples: list[tuple[tuple, tuple]] | None = None, stochastic: bool = False,
                        max_learning_rounds: int | None = None, return_data: bool = False,
-                       print_level: int = 2) -> Onfsm | StochasticMealyMachine | tuple[Onfsm | StochasticMealyMachine, dict]:
+                       print_level: int = 2,
+                       on_hypothesis: Callable[[Automaton, int], None] | None = None) -> Onfsm | StochasticMealyMachine | tuple[Onfsm | StochasticMealyMachine, dict]:
     """
     A ONFSM learning algorithm that does not rely on all weather assumption (once an input is queried, all possible
     outputs are observed).
@@ -36,6 +38,8 @@ def run_non_det_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, n_sampling: i
         (Default value = False).
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 -
         educational/debug (Default value = 2).
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return Onfsm | StochasticMealyMachine | tuple[Onfsm | StochasticMealyMachine, dict]: Learned ONFSM, or a
         (learned ONFSM, learning info) pair if return_data is True.
     """
@@ -88,6 +92,9 @@ def run_non_det_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, n_sampling: i
 
                 if print_level == 3:
                     print_observation_table(ot, 'non-det')
+
+                if on_hypothesis is not None:
+                    on_hypothesis(hypothesis, learning_rounds)
 
                 eq_query_start = time.time()
                 cex = eq_oracle.find_cex(hypothesis)

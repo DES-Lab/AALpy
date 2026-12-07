@@ -1,5 +1,6 @@
 # L# active learning algorithm based on apartness and an observation tree.
 import time
+from collections.abc import Callable
 
 from aalpy.base import Automaton, Oracle, SUL
 from aalpy.utils.HelperFunctions import print_learning_info
@@ -10,7 +11,8 @@ from ...base.SUL import CacheSUL
 def run_Lsharp(alphabet: list, sul: SUL, eq_oracle: Oracle, automaton_type: str,
                extension_rule: str | None = 'SepSeq', separation_rule: str = "ADS", samples: list | None = None,
                max_learning_rounds: int | None = None, cache_and_non_det_check: bool = True,
-               return_data: bool = False, print_level: int = 2) -> Automaton | tuple[Automaton, dict]:
+               return_data: bool = False, print_level: int = 2,
+               on_hypothesis: Callable[[Automaton, int], None] | None = None) -> Automaton | tuple[Automaton, dict]:
     """
     Based on ''A New Approach for Active Automata Learning Based on Apartness'' from Vaandrager, Garhewal, Rot and Wissmann.
     and ''L# for DFAs'' from Vaandrager, Sanders.
@@ -34,6 +36,8 @@ def run_Lsharp(alphabet: list, sul: SUL, eq_oracle: Oracle, automaton_type: str,
         (Default value = False).
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 -
         educational/debug (Default value = 2).
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return Automaton | tuple[Automaton, dict]: Automaton of type automaton_type (or a tuple of the automaton and
         a dict containing all information about learning if 'return_data' is True).
     """
@@ -68,6 +72,9 @@ def run_Lsharp(alphabet: list, sul: SUL, eq_oracle: Oracle, automaton_type: str,
             print(f'Hypothesis {learning_rounds}: {hypothesis.size} states.')
         if print_level == 3:
             print(hypothesis)
+
+        if on_hypothesis is not None:
+            on_hypothesis(hypothesis, learning_rounds)
 
         # Pose Equivalence Query
         eq_query_start = time.time()

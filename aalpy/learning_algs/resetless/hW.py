@@ -1,5 +1,6 @@
 # Resetless hW active automata learning algorithm (Groz et al.), plus its top-level entry point run_hW.
 import time
+from collections.abc import Callable
 from collections import deque
 from typing import Any
 
@@ -830,13 +831,16 @@ class hW:
 
         return self.create_model(current_state.hs)
 
-    def main_loop(self, print_level: int = 2) -> tuple[Automaton, dict]:
+    def main_loop(self, print_level: int = 2,
+                  on_hypothesis: Callable[[Automaton, int], None] | None = None) -> tuple[Automaton, dict]:
         """
         Outer loop: bootstrap h, alternate hypothesis construction with equivalence
         checks from the configured oracle, refine W from counterexamples, and assemble
         the result.
 
         :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 - educational/debug.
+        :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+            on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
         :return tuple[Automaton, dict]: the learned hypothesis and a dict with learning statistics.
         """
         start_time = time.time()
@@ -846,6 +850,9 @@ class hW:
             # the initial h is the last input of the first counterexample to the
             # daisy hypothesis, found with the configured equivalence oracle
             initial_model = self.create_daisy_hypothesis()
+
+            if on_hypothesis is not None:
+                on_hypothesis(initial_model, 0)
 
             eq_start = time.time()
             counter_example = self.oracle.find_cex(initial_model)
@@ -865,6 +872,9 @@ class hW:
 
             if print_level > 1:
                 print(f'Hypothesis {learning_rounds}: {hypothesis.size} states.')
+
+            if on_hypothesis is not None:
+                on_hypothesis(hypothesis, learning_rounds)
 
             eq_start = time.time()
             counter_example = self.oracle.find_cex(hypothesis)
@@ -947,7 +957,8 @@ def run_hW(alphabet: list, sul: SUL, eq_oracle: hWOracle, automaton_type: str,
            provided_homing_sequence: tuple | None = None,
            provided_characterization_set: list | None = None,
            return_data: bool = False,
-           print_level: int = 2) -> Automaton | tuple[Automaton, dict]:
+           print_level: int = 2,
+           on_hypothesis: Callable[[Automaton, int], None] | None = None) -> Automaton | tuple[Automaton, dict]:
     """
     Executes the hW resetless learning algorithm.
     Algorithm description can be found in "hW-inference: A heuristic approach to retrieve models through
@@ -977,6 +988,8 @@ def run_hW(alphabet: list, sul: SUL, eq_oracle: hWOracle, automaton_type: str,
         (Default value = False)
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 - educational/debug
         (Default value = 2)
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return Automaton | tuple[Automaton, dict]: learned automaton of type automaton_type (or (automaton, info dict)
         if return_data is True)
     """
@@ -994,7 +1007,7 @@ def run_hW(alphabet: list, sul: SUL, eq_oracle: hWOracle, automaton_type: str,
         W=provided_characterization_set,
     )
 
-    hypothesis, info = hw.main_loop(print_level=print_level)
+    hypothesis, info = hw.main_loop(print_level=print_level, on_hypothesis=on_hypothesis)
 
     if automaton_type == 'dfa':
         hypothesis = MooreMachine.to_dfa(hypothesis)

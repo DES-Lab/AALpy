@@ -1,5 +1,6 @@
 # L* (Angluin) active learning algorithm based on the observation table.
 import time
+from collections.abc import Callable
 
 from aalpy.base import Automaton, Oracle, SUL
 from aalpy.utils.HelperFunctions import extend_set, print_learning_info, print_observation_table, all_prefixes
@@ -18,7 +19,8 @@ def run_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, automaton_type: str, 
               closing_strategy: str = 'shortest_first', cex_processing: str | None = 'rs',
               e_set_suffix_closed: bool = False, all_prefixes_in_obs_table: bool = True,
               max_learning_rounds: int | None = None, cache_and_non_det_check: bool = True,
-              return_data: bool = False, print_level: int = 2) -> Automaton | tuple[Automaton, dict]:
+              return_data: bool = False, print_level: int = 2,
+              on_hypothesis: Callable[[Automaton, int], None] | None = None) -> Automaton | tuple[Automaton, dict]:
     """
     Executes L* algorithm.
 
@@ -46,6 +48,8 @@ def run_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, automaton_type: str, 
         (Default value = False).
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 -
         educational/debug (Default value = 2).
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return Automaton | tuple[Automaton, dict]: Automaton of type automaton_type (or a tuple of the automaton and
         a dict containing all information about learning if 'return_data' is True).
     """
@@ -107,6 +111,9 @@ def run_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, automaton_type: str, 
 
             if print_level == 3:
                 print_observation_table(observation_table, 'det')
+
+            if on_hypothesis is not None:
+                on_hypothesis(hypothesis, learning_rounds)
 
             eq_query_start = time.time()
             cex = eq_oracle.find_cex(hypothesis)

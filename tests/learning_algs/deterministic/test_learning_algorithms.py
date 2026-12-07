@@ -139,5 +139,41 @@ class TestRunLsharpConfigurations(unittest.TestCase):
         self.assertEqual(info['automaton_size'], len(learned_model.states))
 
 
+class TestOnHypothesisCallback(unittest.TestCase):
+    def test_called_right_before_every_equivalence_query(self):
+        for learning_alg in [run_Lstar, run_KV, run_Lsharp]:
+            with self.subTest(learning_alg=learning_alg.__name__):
+                ground_truth = reference_automaton('mealy')
+                alphabet = ground_truth.get_input_alphabet()
+                sul = AutomatonSUL(ground_truth)
+                eq_oracle = RandomWMethodEqOracle(alphabet, sul, walks_per_state=50, walk_len=20)
+
+                # one shared log, so that the order of callback and equivalence query is checked
+                log = []
+                find_cex = eq_oracle.find_cex
+
+                def logged_find_cex(hypothesis):
+                    log.append(('eq', hypothesis))
+                    return find_cex(hypothesis)
+
+                eq_oracle.find_cex = logged_find_cex
+
+                learned_model = learning_alg(alphabet, sul, eq_oracle, automaton_type='mealy', print_level=0,
+                                             on_hypothesis=lambda hyp, r: log.append(('hyp', hyp, r)))
+
+                self.assertTrue(bisimilar(ground_truth, learned_model))
+                self.assertGreater(len(log), 0)
+                self.assertEqual(len(log) % 2, 0)
+                # every equivalence query is immediately preceded by a callback on the same hypothesis object
+                for cb_entry, eq_entry in zip(log[::2], log[1::2]):
+                    self.assertEqual(cb_entry[0], 'hyp')
+                    self.assertEqual(eq_entry[0], 'eq')
+                    self.assertIs(cb_entry[1], eq_entry[1])
+
+                rounds = [entry[2] for entry in log[::2]]
+                self.assertEqual(rounds, sorted(set(rounds)), 'round numbers must be strictly increasing')
+                self.assertIs(log[-2][1], learned_model)
+
+
 if __name__ == '__main__':
     unittest.main()

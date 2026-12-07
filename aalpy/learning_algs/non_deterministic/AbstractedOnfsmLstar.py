@@ -1,8 +1,9 @@
 # L*-based active learning algorithm for abstracted observable non-deterministic finite state machines (ONFSMs).
 import time
+from collections.abc import Callable
 
 from aalpy.automata import Onfsm
-from aalpy.base import SUL, Oracle
+from aalpy.base import Automaton, SUL, Oracle
 from aalpy.learning_algs.non_deterministic.AbstractedOnfsmObservationTable import AbstractedNonDetObservationTable
 from aalpy.learning_algs.non_deterministic.NonDeterministicSULWrapper import NonDeterministicSULWrapper
 from aalpy.utils.HelperFunctions import print_learning_info, print_observation_table
@@ -12,7 +13,8 @@ print_options = [0, 1, 2, 3]
 
 def run_abstracted_ONFSM_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, abstraction_mapping: dict,
                                 n_sampling: int = 100, max_learning_rounds: int | None = None,
-                                return_data: bool = False, print_level: int = 2) -> Onfsm | tuple[Onfsm, dict]:
+                                return_data: bool = False, print_level: int = 2,
+                                on_hypothesis: Callable[[Automaton, int], None] | None = None) -> Onfsm | tuple[Onfsm, dict]:
     """
     Based on ''Learning Abstracted Non-deterministic Finite State Machines'' from Pferscher and Aichernig.
     The algorithm learns an abstracted onfsm of a non-deterministic system. For the additional abstraction,
@@ -35,6 +37,8 @@ def run_abstracted_ONFSM_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, abst
         (Default value = False).
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 -
         educational/debug (Default value = 2).
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return Onfsm | tuple[Onfsm, dict]: Learned abstracted ONFSM, or a (learned abstracted ONFSM, learning info)
         pair if return_data is True.
     """
@@ -100,6 +104,9 @@ def run_abstracted_ONFSM_Lstar(alphabet: list, sul: SUL, eq_oracle: Oracle, abst
 
         if print_level > 1:
             print(f'Hypothesis {learning_rounds} has {len(hypothesis.states)} states.')
+
+        if on_hypothesis is not None:
+            on_hypothesis(hypothesis, learning_rounds)
 
         # Find counterexample
         eq_query_start = time.time()

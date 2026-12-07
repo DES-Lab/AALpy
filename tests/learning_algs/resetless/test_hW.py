@@ -144,3 +144,38 @@ def test_hw_uses_user_provided_h_and_w():
 
     assert learned_model.is_minimal()
     assert bisimilar(model, learned_model)
+
+
+def test_hw_on_hypothesis_called_right_before_every_equivalence_query():
+    from random import seed
+    seed(3)
+
+    model = generate_random_deterministic_automata('mealy', num_states=6, input_alphabet_size=3,
+                                                   output_alphabet_size=2)
+    sul = AutomatonSUL(model)
+    eq_oracle = RandomhWOracle(num_testing_steps=2000)
+
+    # one shared log, so that the order of callback and equivalence query is checked
+    log = []
+    find_cex = eq_oracle.find_cex
+
+    def logged_find_cex(hypothesis):
+        log.append(('eq', hypothesis))
+        return find_cex(hypothesis)
+
+    eq_oracle.find_cex = logged_find_cex
+
+    learned_model = run_hW(model.get_input_alphabet(), sul, eq_oracle, automaton_type='mealy', print_level=0,
+                           on_hypothesis=lambda hyp, r: log.append(('hyp', hyp, r)))
+
+    assert bisimilar(model, learned_model)
+    assert log and len(log) % 2 == 0
+    # every equivalence query is immediately preceded by a callback on the same hypothesis object
+    for cb_entry, eq_entry in zip(log[::2], log[1::2]):
+        assert cb_entry[0] == 'hyp' and eq_entry[0] == 'eq'
+        assert cb_entry[1] is eq_entry[1]
+
+    rounds = [entry[2] for entry in log[::2]]
+    assert rounds[0] == 0, 'the daisy hypothesis used to derive the initial h is reported as round 0'
+    assert rounds == sorted(set(rounds)), 'round numbers must be strictly increasing'
+    assert log[-2][1] is learned_model

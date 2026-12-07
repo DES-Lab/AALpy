@@ -1,5 +1,6 @@
 # KV active learning algorithm based on a classification tree.
 import time
+from collections.abc import Callable
 
 from aalpy.automata import Dfa, DfaState, MealyState, MealyMachine, MooreState, MooreMachine, \
     Sevpa, SevpaState, SevpaAlphabet
@@ -16,7 +17,8 @@ automaton_class = {'dfa': Dfa, 'mealy': MealyMachine, 'moore': MooreMachine, 'vp
 
 def run_KV(alphabet: list | SevpaAlphabet, sul: SUL, eq_oracle: Oracle, automaton_type: str,
            cex_processing: str = 'rs', max_learning_rounds: int | None = None, cache_and_non_det_check: bool = True,
-           return_data: bool = False, print_level: int = 2) -> Automaton | tuple[Automaton, dict]:
+           return_data: bool = False, print_level: int = 2,
+           on_hypothesis: Callable[[Automaton, int], None] | None = None) -> Automaton | tuple[Automaton, dict]:
     """
     Executes the KV algorithm.
 
@@ -33,6 +35,8 @@ def run_KV(alphabet: list | SevpaAlphabet, sul: SUL, eq_oracle: Oracle, automato
         (Default value = False).
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 -
         educational/debug (Default value = 2).
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return Automaton | tuple[Automaton, dict]: Automaton of type automaton_type (or a tuple of the automaton and
         a dict containing all information about learning if 'return_data' is True).
     """
@@ -81,6 +85,9 @@ def run_KV(alphabet: list | SevpaAlphabet, sul: SUL, eq_oracle: Oracle, automato
     else:
         hypothesis = Sevpa.create_daisy_hypothesis(initial_state, alphabet)
 
+    if on_hypothesis is not None:
+        on_hypothesis(hypothesis, 0)
+
     # Perform an equivalence query on this automaton
     eq_query_start = time.time()
     cex = eq_oracle.find_cex(hypothesis)
@@ -111,6 +118,9 @@ def run_KV(alphabet: list | SevpaAlphabet, sul: SUL, eq_oracle: Oracle, automato
                 print(f'Hypothesis {learning_rounds}: {hypothesis.size} states.')
 
             if counterexample_successfully_processed(sul, cex, hypothesis):
+                if on_hypothesis is not None:
+                    on_hypothesis(hypothesis, learning_rounds)
+
                 # Perform an equivalence query on this automaton
                 eq_query_start = time.time()
                 cex = eq_oracle.find_cex(hypothesis)

@@ -1,5 +1,6 @@
 # Top-level entry point for the Adaptive L# active automata learning algorithm.
 import time
+from collections.abc import Callable
 
 from aalpy.base import Automaton, Oracle, SUL
 from aalpy.utils.HelperFunctions import print_learning_info
@@ -12,7 +13,8 @@ def run_adaptive_Lsharp(alphabet: list, sul: SUL, references: list, eq_oracle: O
                         rebuilding: bool = True, state_matching: str | None = "Approximate",
                         samples: list | None = None, max_learning_rounds: int | None = None,
                         cache_and_non_det_check: bool = True, return_data: bool = False,
-                        print_level: int = 2) -> Automaton | tuple[Automaton, dict]:
+                        print_level: int = 2,
+                        on_hypothesis: Callable[[Automaton, int], None] | None = None) -> Automaton | tuple[Automaton, dict]:
     """
     Based on ''State Matching and Multiple References in Adaptive Active Automata Learning'' from Kruger, Junges and Rot.
     The algorithm learns a Mealy machine using a set of references. These references are used by two procedures
@@ -46,6 +48,8 @@ def run_adaptive_Lsharp(alphabet: list, sul: SUL, references: list, eq_oracle: O
         (Default value = False)
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 - educational/debug
         (Default value = 2)
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return: automaton of type automaton_type (dict containing all information about learning if 'return_data' is True)
     """
     assert extension_rule in {None, "SepSeq", "ADS"}
@@ -88,6 +92,9 @@ def run_adaptive_Lsharp(alphabet: list, sul: SUL, references: list, eq_oracle: O
             print(hypothesis)
             if ob_tree.state_matching:
                 ob_tree.state_matcher.print_match_table(ob_tree)
+
+        if on_hypothesis is not None:
+            on_hypothesis(hypothesis, learning_rounds)
 
         # Pose Equivalence Query
         eq_query_start = time.time()

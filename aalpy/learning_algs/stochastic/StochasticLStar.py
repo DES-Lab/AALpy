@@ -1,8 +1,9 @@
 # Sampling-based stochastic L* algorithm for learning MDPs and stochastic Mealy machines.
 import time
+from collections.abc import Callable
 
 from aalpy.automata import Mdp, StochasticMealyMachine
-from aalpy.base import SUL, Oracle
+from aalpy.base import Automaton, SUL, Oracle
 from aalpy.learning_algs.stochastic.DifferenceChecker import AdvancedHoeffdingChecker, HoeffdingChecker, \
     ChiSquareChecker, DifferenceChecker
 from aalpy.learning_algs.stochastic.SamplingBasedObservationTable import SamplingBasedObservationTable
@@ -29,7 +30,8 @@ def run_stochastic_Lstar(input_alphabet: list, sul: SUL, eq_oracle: Oracle, targ
                          cex_processing: str | None = None, samples_cex_strategy: str | None = None,
                          stopping_range_dict: dict | str = 'strict', custom_oracle: bool = False,
                          return_data: bool = False, property_based_stopping: tuple | None = None,
-                         n_c: int = 20, n_resample: int = 100, print_level: int = 2) \
+                         n_c: int = 20, n_resample: int = 100, print_level: int = 2,
+                         on_hypothesis: Callable[[Automaton, int], None] | None = None) \
         -> 'Mdp | StochasticMealyMachine | tuple[Mdp | StochasticMealyMachine, dict]':
     """
     Learning of Markov Decision Processes and Stochastic Mealy machines based on 'L*-Based Learning of Markov Decision
@@ -59,6 +61,8 @@ def run_stochastic_Lstar(input_alphabet: list, sul: SUL, eq_oracle: Oracle, targ
     :param int n_c: Cutoff for a cell to be considered complete, only used with 'classic' strategy.
     :param int n_resample: Resampling size, only used with 'classic' strategy.
     :param int print_level: 0 - None, 1 - just results, 2 - current round and hypothesis size, 3 - educational/debug.
+    :param Callable[[Automaton, int], None] | None on_hypothesis: Optional callback, called as
+        on_hypothesis(hypothesis, learning_round) right before each equivalence query (Default value = None).
     :return Mdp | StochasticMealyMachine | tuple[Mdp | StochasticMealyMachine, dict]: Learned MDP/SMM, or a
         (hypothesis, info) pair if return_data is True.
     """
@@ -132,6 +136,8 @@ def run_stochastic_Lstar(input_alphabet: list, sul: SUL, eq_oracle: Oracle, targ
         cex = None
 
         if not chaos_cex_present:
+            if on_hypothesis is not None:
+                on_hypothesis(hypothesis, learning_rounds)
             eq_query_start = time.time()
             cex = stochastic_teacher.equivalence_query(hypothesis)
             eq_query_time += time.time() - eq_query_start
