@@ -58,6 +58,12 @@ def learn_with_adaptive(target, references, state_matching='Approximate', rebuil
                                print_level=0, return_data=True)
 
 
+class TestArgumentValidation(unittest.TestCase):
+    def test_no_rebuilding_and_no_state_matching_raises_value_error(self):
+        with self.assertRaises(ValueError):
+            learn_with_adaptive(two_state_mealy(), [two_state_mealy()], state_matching=None, rebuilding=False)
+
+
 class TestColdStartFallback(unittest.TestCase):
     def test_empty_references_falls_back_to_plain_lsharp(self):
         target = two_state_mealy()

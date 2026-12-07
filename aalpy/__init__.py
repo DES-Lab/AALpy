@@ -26,6 +26,7 @@ from .base import (
     AutomatonState,
     CacheTree,
     DeterministicAutomaton,
+    NonDeterminismError,
     Oracle,
     PropertyMonitor
 )

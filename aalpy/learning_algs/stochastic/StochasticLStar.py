@@ -78,7 +78,7 @@ def run_stochastic_Lstar(input_alphabet: list, sul: SUL, eq_oracle: Oracle, targ
         compatibility_checker = strategy
 
     if not custom_oracle and type(eq_oracle) not in available_oracles:
-        raise SystemExit(available_oracles_error_msg)
+        raise ValueError(available_oracles_error_msg)
 
     if stopping_range_dict == 'strict':
         stopping_range_dict = {12: 0.001, 18: 0.002, 25: 0.005, 30: 0.01, 35: 0.02}

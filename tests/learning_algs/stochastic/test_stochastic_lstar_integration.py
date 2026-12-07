@@ -4,7 +4,7 @@ import unittest
 from aalpy.SULs import AutomatonSUL
 from aalpy.automata import Mdp, MdpState
 from aalpy.learning_algs import run_stochastic_Lstar
-from aalpy.oracles import RandomWalkEqOracle
+from aalpy.oracles import RandomWalkEqOracle, StatePrefixEqOracle
 
 # NOTE on why this does not follow the legacy tests/test_stochastic.py verification approach:
 # that test hardcoded aalpy.paths.path_to_prism to a Windows path and called model_check_experiment, which
@@ -82,6 +82,14 @@ class StochasticLStarIntegrationTest(unittest.TestCase):
             samples_cex_strategy=samples_cex_strategy, target_unambiguity=0.99, print_level=0)
 
         return ground_truth, learned_model
+
+    def test_unsupported_oracle_raises_value_error(self):
+        ground_truth = _ground_truth_mdp()
+        input_alphabet = ground_truth.get_input_alphabet()
+        sul = AutomatonSUL(ground_truth)
+        eq_oracle = StatePrefixEqOracle(input_alphabet, sul)
+        with self.assertRaises(ValueError):
+            run_stochastic_Lstar(input_alphabet=input_alphabet, eq_oracle=eq_oracle, sul=sul, print_level=0)
 
     def test_learn_mdp_classic_strategy(self):
         ground_truth, learned_model = self._learn('mdp', 'classic', None, None, seed=1)

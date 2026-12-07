@@ -71,12 +71,14 @@ class TestIODelimiterTokenizer(unittest.TestCase):
             data = IODelimiterTokenizer().tokenize_data(str(path), io_delimiter=':', word_delimiter='|')
             self.assertEqual(data, [['out0', ('i1', 'o1'), ('i2', 'o2')]])
 
-    def test_malformed_io_word_exits(self):
+    def test_malformed_io_word_raises_value_error(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             path = Path(tmp_dir) / 'data.txt'
-            path.write_text('out0,badword\n')
-            with self.assertRaises(SystemExit):
+            path.write_text('out0,a/1\nout0,badword\n')
+            with self.assertRaises(ValueError) as ctx:
                 IODelimiterTokenizer().tokenize_data(str(path))
+            self.assertIn('line 2', str(ctx.exception))
+            self.assertIn("'badword'", str(ctx.exception))
 
 
 if __name__ == '__main__':

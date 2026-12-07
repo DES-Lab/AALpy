@@ -1,6 +1,7 @@
 import unittest
 
 from aalpy.SULs import AutomatonSUL
+from aalpy.base import NonDeterminismError
 from aalpy.learning_algs.deterministic.ObservationTree import MealyNode, MooreNode, ObservationTree
 from aalpy.utils import get_Angluin_dfa
 
@@ -52,8 +53,17 @@ class TestInsertAndGetObservation(unittest.TestCase):
     def test_mealy_reinserting_same_input_with_conflicting_output_raises(self):
         tree = mealy_tree()
         tree.insert_observation(['a'], [1])
-        with self.assertRaises(Exception):
+        with self.assertRaises(NonDeterminismError):
             tree.insert_observation(['a'], [2])
+
+    def test_mealy_conflict_reports_full_trace(self):
+        tree = mealy_tree()
+        tree.insert_observation(['a', 'b', 'a'], [1, 2, 3])
+        with self.assertRaises(NonDeterminismError) as ctx:
+            tree.insert_observation(['a', 'b', 'a'], [1, 2, 4])
+        self.assertEqual(ctx.exception.prefix, ('a', 'b', 'a'))
+        self.assertEqual(ctx.exception.expected, (1, 2, 3))
+        self.assertEqual(ctx.exception.observed, (1, 2, 4))
 
     def test_mealy_reinserting_same_input_output_is_idempotent(self):
         tree = mealy_tree()

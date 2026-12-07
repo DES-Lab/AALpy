@@ -78,18 +78,19 @@ class IODelimiterTokenizer(DataHandler):
         :param str io_delimiter: delimiter separating an input from its output within a word.
         :param str word_delimiter: delimiter separating words (initial output and input/output pairs) in a line.
         :return list[list]: list of tokenized sequences, one per line.
+        :raises ValueError: If a word does not split into exactly one input and one output.
         """
         data = []
-        lines = open(path).read().splitlines()
-        for l in lines:
+        with open(path) as f:
+            lines = f.read().splitlines()
+        for line_num, l in enumerate(lines, start=1):
             words = l.split(word_delimiter)
             seq = [words[0]]
             for w in words[1:]:
                 i_o = w.split(io_delimiter)
                 if len(i_o) != 2:
-                    print('Data formatting error. io_delimiter should split words into <input> <delim> <output>'
-                          'where <delim> is values of param \"io_delimiter\'"')
-                    exit(-1)
+                    raise ValueError(f'Data formatting error in {path}, line {line_num}: word {w!r} does not split '
+                                     f'into <input>{io_delimiter}<output> using io_delimiter={io_delimiter!r}.')
                 seq.append(tuple([try_int(i_o[0]), try_int(i_o[1])]))
             data.append(seq)
         return data

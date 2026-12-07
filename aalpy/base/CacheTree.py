@@ -2,6 +2,35 @@
 from typing import Any
 
 
+class NonDeterminismError(Exception):
+    """
+    Raised when the system under learning answers the same input sequence with different outputs, i.e., when it
+    behaves non-deterministically with respect to previously observed (cached) behaviour.
+
+    Learning algorithms in AALpy assume a deterministic SUL, so learning cannot continue past this point. Raising a
+    regular exception (instead of SystemExit) allows the caller to catch it, e.g. to retry, log, or report it.
+
+    :param tuple prefix: Input sequence up to and including the input at which the conflict was detected.
+    :param tuple expected: Output sequence previously observed (cached) for `prefix`.
+    :param tuple observed: Output sequence just received from the SUL for `prefix`.
+    """
+
+    def __init__(self, prefix: tuple, expected: tuple, observed: tuple) -> None:
+        # all constructor arguments are passed to Exception so that the error can be pickled
+        # (e.g. when it crosses a process boundary)
+        super().__init__(prefix, expected, observed)
+        self.prefix = prefix
+        self.expected = expected
+        self.observed = observed
+
+    def __str__(self) -> str:
+        return f'Non-determinism detected.\n' \
+               f'Error inserting: {self.prefix}\n' \
+               f'Conflict detected: {self.expected[-1]} vs {self.observed[-1]}\n' \
+               f'Expected Output: {self.expected}\n' \
+               f'Received output: {self.observed}'
+
+
 class Node:
     """
     Single node of a CacheTree.
@@ -46,11 +75,12 @@ class CacheTree:
 
     def step_in_cache(self, inp: Any, out: Any) -> None:
         """
-        Preform a step in the cache. If output exist for the current state, and is not the same as `out`, throw
-        the non-determinism violation error and abort learning.
+        Preform a step in the cache. If output exist for the current state, and is not the same as `out`, raise
+        a NonDeterminismError.
 
         :param Any inp: Input.
         :param Any out: Output.
+        :raises NonDeterminismError: If `out` conflicts with the cached output for the current input sequence.
         """
         self.inputs += (inp,)
         self.outputs += (out,)
@@ -64,14 +94,8 @@ class CacheTree:
         else:
             node = self.curr_node.children[inp]
             if node.value != out:
-                expected_seq = self.outputs[:-1]
-                expected_seq += (node.value,)
-                msg = f'Non-determinism detected.\n' \
-                      f'Error inserting: {self.inputs}\n' \
-                      f'Conflict detected: {node.value} vs {out}\n' \
-                      f'Expected Output: {expected_seq}\n' \
-                      f'Received output: {self.outputs}'
-                raise SystemExit(msg)
+                expected_seq = self.outputs[:-1] + (node.value,)
+                raise NonDeterminismError(self.inputs, expected_seq, self.outputs)
         self.curr_node = node
 
     def in_cache(self, input_seq: tuple) -> tuple | None:
@@ -131,11 +155,12 @@ class CacheDict:
 
     def step_in_cache(self, inp: Any, out: Any) -> Any | None:
         """
-        Preform a step in the cache. If output exist for the current state, and is not the same as `out`, throw
-        the non-determinism violation error and abort learning.
+        Preform a step in the cache. If output exist for the current state, and is not the same as `out`, raise
+        a NonDeterminismError.
 
         :param Any inp: Input.
         :param Any out: Output.
+        :raises NonDeterminismError: If `out` conflicts with the cached output for the current input sequence.
         :return Any | None: The cached output for the empty input sequence if inp is None, otherwise None.
         """
 
@@ -151,12 +176,7 @@ class CacheDict:
             if cache_output != out:
                 expected_seq = self.get_output_sequence(self.inputs)
                 received_seq = expected_seq[:-1] + (out,)
-                msg = f'Non-determinism detected.\n' \
-                      f'Error inserting: {self.inputs}\n' \
-                      f'Conflict detected: {cache_output} vs {out}\n' \
-                      f'Expected Output: {expected_seq}\n' \
-                      f'Received output: {received_seq}'
-                raise SystemExit(msg)
+                raise NonDeterminismError(self.inputs, expected_seq, received_seq)
 
     def in_cache(self, input_seq: tuple) -> tuple | None:
         """

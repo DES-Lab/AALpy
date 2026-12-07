@@ -1,6 +1,7 @@
 # Observation tree data structure and hypothesis construction/counterexample handling for the L# algorithm.
 from typing import Any
 
+from aalpy.base.CacheTree import NonDeterminismError
 from .ADS import Ads
 from .Apartness import Apartness
 from ... import Dfa, DfaState, MealyState, MealyMachine, MooreMachine, MooreState
@@ -100,6 +101,20 @@ class MealyNode:
     def __hash__(self) -> int:
         return hash(self.id)
 
+    def get_trace(self) -> tuple[tuple, tuple]:
+        """
+        Reconstructs the inputs and outputs on the path from the root of the tree to this node.
+
+        :return tuple[tuple, tuple]: The input sequence and the corresponding output sequence.
+        """
+        inputs, outputs = [], []
+        node = self
+        while node.parent is not None:
+            inputs.append(node.input_to_parent)
+            outputs.append(node.parent.successors[node.input_to_parent][0])
+            node = node.parent
+        return tuple(reversed(inputs)), tuple(reversed(outputs))
+
     def add_successor(self, input_val: Any, output_val: Any, successor_node: 'MealyNode') -> None:
         """
         Adds a successor node to the current node based on input.
@@ -139,12 +154,13 @@ class MealyNode:
         :param Any inp: Input leading to the (possibly new) successor.
         :param Any output: Output observed for this input.
         :return MealyNode: The (possibly newly created) successor node.
+        :raises NonDeterminismError: If `output` conflicts with the output already stored for `inp`.
         """
         if inp in self.successors:
             out = self.successors[inp][0]
             if out != output:
-                raise Exception(
-                    f"observation not consistent with tree with output from tree: {out} and output from call: {output}")
+                prefix, outputs = self.get_trace()
+                raise NonDeterminismError(prefix + (inp,), outputs + (out,), outputs + (output,))
             return self.successors[inp][1]
         successor_node = MealyNode(parent=self)
         self.add_successor(inp, output, successor_node)
@@ -603,8 +619,7 @@ class ObservationTree:
         :param frontier_state: Frontier observation-tree node to identify.
         """
         if frontier_state not in self.frontier_to_basis_dict:
-            raise Exception(
-                f"Warning: {frontier_state} not found in frontier_to_basis_dict.")
+            raise RuntimeError(f"{frontier_state} not found in frontier_to_basis_dict.")
 
         self.update_basis_candidates(frontier_state)
         old_candidate_size = len(

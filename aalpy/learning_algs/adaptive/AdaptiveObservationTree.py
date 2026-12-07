@@ -131,8 +131,7 @@ class AdaptiveObservationTree(ObservationTree):
         :param Any frontier_state: frontier state to be identified
         """
         if frontier_state not in self.frontier_to_basis_dict:
-            raise Exception(
-                f"Warning: {frontier_state} not found in frontier_to_basis_dict.")
+            raise RuntimeError(f"{frontier_state} not found in frontier_to_basis_dict.")
 
         self.update_basis_candidates(frontier_state)
 
