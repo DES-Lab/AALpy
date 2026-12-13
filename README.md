@@ -44,6 +44,8 @@ AALpy also features a Generalized State Merging (GSM) framework based on the [Re
 
 Extension of AALpy that are early-research prototypes, support non-conventional formalisms and algorithms, or carry heavy dependencies can be found in [AALpy-extra](https://github.com/zwergziege/AALpy-extra). 
 
+Learning of real-world stateful systems with AALpy is now also supported withing the agentic AI context with [otrchri](https://github.com/emuskardin/otchri), an MCP server that enables automatic input and output mappers generation for stateful systems, and comes with the various "tricks of the trade" features. 
+
 ## Installation
 
 Use the package manager [pip](https://pip.pypa.io/en/stable/) to install the latest release of AALpy:
