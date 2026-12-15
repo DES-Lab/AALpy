@@ -2,6 +2,7 @@ import unittest
 
 from aalpy.SULs import AutomatonSUL
 from aalpy.automata import Dfa, DfaState
+from aalpy.base import NonDeterminismError
 from aalpy.base.SUL import CacheSUL
 
 
@@ -11,6 +12,28 @@ def parity_dfa():
     q0.transitions = {'a': q1, 'b': q0}
     q1.transitions = {'a': q0, 'b': q1}
     return Dfa(q0, [q0, q1])
+
+
+class FixedSuffixAds:
+    """ADS stub that sends a fixed suffix, regardless of the outputs received."""
+
+    def __init__(self, suffix):
+        self.suffix = list(suffix)
+
+    def next_input(self, prev_output):
+        return self.suffix.pop(0) if self.suffix else None
+
+
+class AdaptiveCountingSUL(AutomatonSUL):
+    """SUL with its own adaptive_query, counting how often it is called."""
+
+    def __init__(self, automaton):
+        super().__init__(automaton)
+        self.adaptive_calls = 0
+
+    def adaptive_query(self, word, ads):
+        self.adaptive_calls += 1
+        return super().adaptive_query(word, ads)
 
 
 class TestAutomatonSUL(unittest.TestCase):
@@ -113,6 +136,24 @@ class TestCacheSUL(unittest.TestCase):
         cache_sul.pre()
         cache_sul.step('a')
         self.assertEqual(cache_sul.cache.in_cache(('a',)), (False,))
+
+    def test_adaptive_query_uses_wrapped_suls_adaptive_query(self):
+        wrapped = AdaptiveCountingSUL(parity_dfa())
+        cache_sul = CacheSUL(wrapped)
+
+        word, out = cache_sul.adaptive_query(['a'], FixedSuffixAds(['b', 'a']))
+        self.assertEqual(wrapped.adaptive_calls, 1)
+        self.assertEqual(word, ['a', 'b', 'a'])
+        self.assertEqual(out, [False, False, True])
+        self.assertEqual(cache_sul.cache.in_cache(('a', 'b', 'a')), (False, False, True))
+        self.assertEqual((cache_sul.num_queries, cache_sul.num_steps), (1, 3))
+
+    def test_adaptive_query_detects_non_determinism(self):
+        cache_sul = CacheSUL(AutomatonSUL(parity_dfa()))
+        cache_sul.cache.add_to_cache(('a',), (True,))  # the SUL answers False
+
+        with self.assertRaises(NonDeterminismError):
+            cache_sul.adaptive_query(['a'], FixedSuffixAds([]))
 
 
 if __name__ == '__main__':

@@ -168,6 +168,27 @@ class CacheSUL(SUL):
         self.num_steps += len(word)
         return out
 
+    def adaptive_query(self, word: list, ads: Any) -> tuple[list, list]:
+        """
+        Performs an adaptive output query using the wrapped SUL's adaptive_query, so that a SUL overriding it is
+        not bypassed, and adds the observed inputs/outputs to the cache (checking them for non-determinism).
+
+        :param list word: Membership query (word consisting of letters/inputs).
+        :param Any ads: Adaptive distinguishing suffix.
+        :return tuple[list, list]: The (possibly extended) word and the list of outputs received, where the i-th
+            output corresponds to the output of the system after the i-th input.
+        """
+        word, out = self.sul.adaptive_query(word, ads)
+
+        # add input/outputs to tree
+        self.cache.reset()
+        for i, o in zip(word, out):
+            self.cache.step_in_cache(i, o)
+
+        self.num_queries += 1
+        self.num_steps += len(word)
+        return word, out
+
     def pre(self) -> None:
         """
         Reset the system under learning and current node in the cache tree.
