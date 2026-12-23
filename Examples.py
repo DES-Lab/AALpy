@@ -1600,3 +1600,38 @@ def runtime_monitoring_example():
     assert num_sul_steps_when_counterexample_is_found < sul.num_steps
 
     return property_counterexample
+
+def parallel_equivalence_oracle_example():
+    from copy import deepcopy
+    from time import sleep
+
+    from aalpy import bisimilar, generate_random_deterministic_automata, run_KV
+    from aalpy.oracles import ParallelOracleWrapper, RandomWMethodEqOracle
+    from aalpy.SULs import AutomatonSUL
+
+    model = generate_random_deterministic_automata('mealy', num_states=20, input_alphabet_size=3,
+                                                   output_alphabet_size=3)
+    input_alphabet = model.get_input_alphabet()
+
+    # A system that spends most of its time waiting, e.g., for a network or another process.
+    class SlowSUL(AutomatonSUL):
+        def step(self, letter):
+            sleep(0.0005)
+            return super().step(letter)
+
+    # Each copy needs its own state. AutomatonSUL keeps it in the automaton, so each copy gets its own automaton.
+    suls = [SlowSUL(deepcopy(model)) for _ in range(8)]
+
+    # The wrapped oracle chooses the tests, here 10 walks per state, and the wrapper executes them on all copies at once.
+    eq_oracle = ParallelOracleWrapper(RandomWMethodEqOracle(input_alphabet, suls[0], walks_per_state=10, walk_len=10),
+                                      suls)
+
+    # Before learning, check that the copies behave the same and do not influence each other.
+    # Raises a RuntimeError if they do.
+    eq_oracle.verify_parallelization()
+
+    # The system used for learning can be one of the copies.
+    learned_model = run_KV(input_alphabet, suls[0], eq_oracle, 'mealy')
+
+    assert bisimilar(model, learned_model)
+    return learned_model

@@ -58,6 +58,7 @@ from .oracles import (
     KWayStateCoverageEqOracle,
     KWayTransitionCoverageEqOracle,
     PacOracle,
+    ParallelOracleWrapper,
     PerfectKnowledgeEqOracle,
     ProvidedSequencesOracleWrapper,
     RandomWalkEqOracle,
