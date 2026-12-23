@@ -90,6 +90,15 @@ class RandomWordEqOracleTests(unittest.TestCase):
         second_cex = oracle.find_cex(hypothesis)
         self.assertIsNone(second_cex)
 
+    def test_reset_counter_allows_a_new_search_after_all_walks(self):
+        reference = chain_mealy(5)
+        oracle = RandomWordEqOracle(['a'], AutomatonSUL(reference), num_walks=3, min_walk_len=5, max_walk_len=5)
+
+        self.assertIsNone(oracle.find_cex(chain_mealy(5)))
+        oracle.reset_counter()
+        self.assertIsNone(oracle.find_cex(chain_mealy(5)))
+        self.assertEqual(oracle.num_queries, 6)
+
 
 if __name__ == '__main__':
     unittest.main()

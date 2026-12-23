@@ -104,4 +104,5 @@ class RandomWordEqOracle(Oracle):
         Resets the count of walks performed since the last reset/counterexample.
         """
         if self.reset_after_cex:
+            self.walk_lengths = [randint(self.min_walk_len, self.max_walk_len) for _ in range(self.num_walks)]
             self.num_walks_done = 0
