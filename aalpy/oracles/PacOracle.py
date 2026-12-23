@@ -65,3 +65,10 @@ class PacOracle(Oracle):
             self.sul.post()
 
         return None
+
+    def skip_round(self) -> None:
+        """
+        Counts a round in which the hypothesis was refuted without this oracle (e.g. by ParallelOracleWrapper), so
+        that later rounds perform as many tests as if this oracle had been asked.
+        """
+        self.round += 1
