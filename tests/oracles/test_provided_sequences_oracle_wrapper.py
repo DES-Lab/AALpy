@@ -1,7 +1,9 @@
 import unittest
 
 from aalpy.automata import MealyMachine, MealyState
-from aalpy.oracles import ProvidedSequencesOracleWrapper
+from aalpy.base.SUL import CacheSUL
+from aalpy.learning_algs import run_KV
+from aalpy.oracles import ProvidedSequencesOracleWrapper, RandomWMethodEqOracle
 from aalpy.SULs import AutomatonSUL
 
 
@@ -88,6 +90,16 @@ class ProvidedSequencesOracleWrapperTests(unittest.TestCase):
         oracle.find_cex(hypothesis)
 
         self.assertEqual(provided, [['y'], ['x', 'y', 'x']])
+
+    def test_wrapped_oracle_uses_the_cached_sul_of_the_learning_algorithm(self):
+        reference = sample_mealy()
+        sul = AutomatonSUL(reference)
+        inner = RandomWMethodEqOracle(['x', 'y'], sul)
+        oracle = ProvidedSequencesOracleWrapper(['x', 'y'], sul, inner, [])
+        run_KV(['x', 'y'], sul, oracle, 'mealy', print_level=0)
+
+        self.assertIsInstance(oracle.sul, CacheSUL)
+        self.assertIs(oracle.sul, inner.sul)
 
 
 if __name__ == '__main__':

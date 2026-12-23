@@ -19,9 +19,33 @@ class ProvidedSequencesOracleWrapper(Oracle):
         :param list provided_counterexamples: List of input sequence lists, e.g. [[1,2,3], [2,3,1], ...] where
             1,2,3 are elements of the input alphabet.
         """
+        self.oracle = oracle
         super().__init__(alphabet, sul)
         self.provided_counterexamples = provided_counterexamples
-        self.oracle = oracle
+
+    # The learning algorithm replaces the SUL with a cached one. The wrapped oracle has to use the same.
+    @property
+    def sul(self) -> SUL:
+        return self._sul
+    @sul.setter
+    def sul(self, value: SUL) -> None:
+        self._sul = value
+        self.oracle.sul = value
+
+    def reset_counter(self) -> None:
+        """
+        Resets the count of tests of the wrapped oracle, if it keeps one.
+        """
+        if hasattr(self.oracle, 'reset_counter'):
+            self.oracle.reset_counter()
+
+    def skip_round(self) -> None:
+        """
+        Passes a round that was answered without this oracle on to the wrapped oracle, which is only asked once all
+        provided sequences are used.
+        """
+        if not self.provided_counterexamples and hasattr(self.oracle, 'skip_round'):
+            self.oracle.skip_round()
 
     def find_cex(self, hypothesis: Automaton) -> tuple | list | None:
         """
@@ -44,10 +68,11 @@ class ProvidedSequencesOracleWrapper(Oracle):
                     self.sul.post()
                     return tuple(inputs)
 
+            # removed before post, which can end the search (in ParallelOracleWrapper), so it is not executed again
+            self.provided_counterexamples.remove(provided_cex)
+
             # cleanup after the test case
             self.sul.post()
-
-            self.provided_counterexamples.remove(provided_cex)
 
         cex = self.oracle.find_cex(hypothesis)
 
